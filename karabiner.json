@@ -1302,6 +1302,43 @@
                         ]
                     },
                     {
+                        "comment": "Opens the context menu (what a Control-click or right-click opens) on whatever text field, text area or web editor has keyboard focus -- the one holding the selection or caret -- in whichever app is frontmost. Shift+F10 is the Windows and Linux chord for the same thing; on a Mac Chromium compiles it out (web_frame_widget_impl.cc) and nothing in macOS binds it, and the plain F10 key's mute (fn_function_keys) is untouched because this needs shift and the fn+Shift+F1-F12 rule needs fn as well. karabiner-config-ax-press resolves 'frontmost' to the app with keyboard focus (the system-wide element's AXFocusedApplication), takes its AXFocusedUIElement (--focused; the '{}' label is ignored) and performs AXShowMenu on it, which Chromium and Electron implement by dispatching a contextmenu event at the element, so nothing moves and the selection stays put. Where the action fails, as a native control that does not implement AXShowMenu answers, --else-right-click right-clicks the middle of the selected text (AXBoundsForRange of AXSelectedTextRange), or the caret, or the control's centre, and puts the pointer back. Built from a Linux server session with no Mac to test on: the Swift was only parse-checked and the rule never pressed, so which apps take AXShowMenu and which fall back to the click is unmeasured. --budget-ms 500 bounds the retry while an Electron app's tree is still being built on the first request. Logs one line per press to .claude/ax-press.log.",
+                        "description": "Context menu: Shift+F10 opens the right-click menu of the focused input, in any app",
+                        "manipulators": [
+                            {
+                                "from": {
+                                    "key_code": "f10",
+                                    "modifiers": {
+                                        "mandatory": [
+                                            "shift"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "send_user_command": {
+                                            "endpoint": "/Users/raine/.config/karabiner/scripts/bin/ax-press-command.sock",
+                                            "payload": {
+                                                "ax_press": [
+                                                    "frontmost",
+                                                    "{}",
+                                                    "--focused",
+                                                    "--action",
+                                                    "AXShowMenu",
+                                                    "--else-right-click",
+                                                    "--budget-ms",
+                                                    "500",
+                                                    "--log"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "comment": "This will disable Cmd + Shift + M in everye app unless you add the app id to the frontmost_application_unless block. Use `osascript -e 'id of app {APP_NAME}'` to determine the app name.",
                         "description": "Disable Cmd+M to minimize globally.",
                         "manipulators": [

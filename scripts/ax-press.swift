@@ -137,6 +137,18 @@
 //                     perform this action instead of AXPress. AXShowMenu opens the control's
 //                     context menu, the same one a right-click would: Chromium implements it for
 //                     every web node by dispatching a contextmenu event at the element
+//   --focused         act on the app's focused element (AXFocusedUIElement) instead of searching for
+//                     a label, which is then ignored ("{}" by convention). The text field, text area
+//                     or web editor holding the caret or selection is the focused element, so this
+//                     is how a rule reaches "whatever input I am typing in" in any app. A miss
+//                     (nothing focused yet, as in a Chromium app whose tree is still being built
+//                     after its first request) is retried until the budget runs out
+//   --else-right-click
+//                     when the action fails (AXShowMenu unsupported, say, as a native control may
+//                     answer), right-click the target instead: the middle of its selected text, from
+//                     AXBoundsForRange of its AXSelectedTextRange, or the caret when the selection is
+//                     collapsed, or the target's centre when it cannot say where its text is. The
+//                     pointer is put back afterwards, as --click does
 //   --label-from <pattern>
 //                     fill the {} in <label> from another element on the page. <pattern> is a
 //                     label with one {} in it; the first element in document order, of any role,
@@ -201,6 +213,11 @@
 //   --serve           run as the resident server, taking the listening sockets from launchd; alone,
 //                     or with --prime <bundle-id> once per app whose complete accessibility the
 //                     server should switch on at launch rather than at the first press (primeBundles)
+//
+// <bundle-id> may be "frontmost": the app that has keyboard focus, read from the system-wide
+// element's AXFocusedApplication when the request arrives. That is what a global rule names, since a
+// rule without a frontmost_application_if condition has no one app to put here. The report then
+// names the app it resolved to.
 //
 // Without --label-from, a {} in <label> is a wildcard: the label matches any non-empty text between
 // its prefix and suffix. "#{}" is the Claude app's PR-chip link, whose label is the PR number.
@@ -300,6 +317,8 @@ struct Options {
   var scrollToEnd = false
   var dumpAll = false
   var actions = false
+  var focused = false
+  var elseRightClick = false
 }
 
 /// How a command ends early: the exit code a one-shot run exits with, and a served one replies with.
@@ -413,7 +432,7 @@ func startPriming() {
 }
 
 func usage() throws -> Never {
-  output.error("usage: karabiner-config-ax-press <bundle-id> <label> [--role R] [--first] [--nth N] [--dry-run] [--dump] [--dump-all] [--actions] [--prompt] [--log] [--budget-ms N] [--wait] [--key CHORD] [--unless-editing] [--unless-selection] [--else-key CHORD] [--else-click N] [--enhanced] [--pid N] [--sibling TEXT] [--stop-at TEXT] [--label-attr ATTR] [--action A] [--click] [--scroll-first] [--scroll-to-end] [--label-from PATTERN] [--ancestor ROLE[:N]] [--within X0,Y0,X1,Y1] [--under ROLE[:LABEL]] [--set ATTR=VALUE] [--then|--or <bundle-id> <label> ...]\n       karabiner-config-ax-press --serve [--prime <bundle-id>]...")
+  output.error("usage: karabiner-config-ax-press <bundle-id> <label> [--role R] [--first] [--nth N] [--dry-run] [--dump] [--dump-all] [--actions] [--prompt] [--log] [--budget-ms N] [--wait] [--key CHORD] [--unless-editing] [--unless-selection] [--else-key CHORD] [--else-click N] [--enhanced] [--pid N] [--sibling TEXT] [--stop-at TEXT] [--label-attr ATTR] [--action A] [--click] [--scroll-first] [--scroll-to-end] [--label-from PATTERN] [--ancestor ROLE[:N]] [--within X0,Y0,X1,Y1] [--under ROLE[:LABEL]] [--set ATTR=VALUE] [--focused] [--else-right-click] [--then|--or <bundle-id> <label> ...]\n       karabiner-config-ax-press --serve [--prime <bundle-id>]...")
   throw Finished(code: 64)
 }
 
@@ -477,6 +496,8 @@ func parse(_ argv: [String]) throws -> Options {
     case "--scroll-to-end": options.scrollToEnd = true
     case "--dump-all": options.dump = true; options.dumpAll = true
     case "--actions": options.actions = true
+    case "--focused": options.focused = true
+    case "--else-right-click": options.elseRightClick = true
     case "--set":
       i += 1
       let parts = (i < argv.count ? argv[i] : "").components(separatedBy: "=")
@@ -536,11 +557,16 @@ func parseChord(_ spec: String) -> (code: CGKeyCode, flags: CGEventFlags)? {
 /// pointer back where it was. Karabiner can warp and click by itself and does so in every rule
 /// that has a fixed coordinate; this exists for the coordinate that is only known once the tree
 /// has been read, which no `to` event can be written for in advance.
-func postClick(at point: CGPoint) -> Bool {
+func postClick(at point: CGPoint, button: CGMouseButton = .left) -> Bool {
   let previous = CGEvent(source: nil)?.location
   CGWarpMouseCursorPosition(point)
-  guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
-        let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else { return false }
+  let (downType, upType): (CGEventType, CGEventType) = button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
+  guard let down = CGEvent(mouseEventSource: nil, mouseType: downType, mouseCursorPosition: point, mouseButton: button),
+        let up = CGEvent(mouseEventSource: nil, mouseType: upType, mouseCursorPosition: point, mouseButton: button) else { return false }
+  // The chord that sent this request may still be held, and a shift-click or a control-click means
+  // something else to the app, so the click carries no modifiers of its own.
+  down.flags = []
+  up.flags = []
   down.post(tap: .cgSessionEventTap)
   up.post(tap: .cgSessionEventTap)
   if let previous { CGWarpMouseCursorPosition(previous) }
@@ -711,6 +737,25 @@ func frame(_ element: AXUIElement) -> CGRect? {
   AXValueGetValue(positionValue as! AXValue, .cgPoint, &position)
   AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
   return CGRect(origin: position, size: size)
+}
+
+/// Where a right-click on a text control lands on its text: the middle of the selected text's
+/// bounds, or the caret when the selection is collapsed, or the control's centre when it cannot say
+/// where its text is. A point outside the control's own frame is not trusted.
+func selectionPoint(_ element: AXUIElement) -> CGPoint? {
+  let box = frame(element)
+  if let range = attribute(element, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() {
+    var bounds: CFTypeRef?
+    if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, range, &bounds) == .success,
+       let bounds, CFGetTypeID(bounds) == AXValueGetTypeID() {
+      var rect = CGRect.zero
+      if AXValueGetValue(bounds as! AXValue, .cgRect, &rect), rect.height > 0 {
+        let point = CGPoint(x: rect.width > 0 ? rect.midX : rect.minX, y: rect.midY)
+        if box.map({ $0.insetBy(dx: -1, dy: -1).contains(point) }) ?? true { return point }
+      }
+    }
+  }
+  return box.map { CGPoint(x: $0.midX, y: $0.midY) }
 }
 
 func actionNames(_ element: AXUIElement) -> [String] {
@@ -952,7 +997,8 @@ func millis(since start: Date) -> Int { Int(Date().timeIntervalSince(start) * 10
 /// nil for a one-shot run, which checks its own ancestry instead, or for a command datagram, whose
 /// payload was checked against karabiner.json before it got here. Returns the exit code, or throws
 /// it for a command that ends early.
-func handle(_ options: Options, peer: pid_t?) throws -> Int32 {
+func handle(_ requested: Options, peer: pid_t?) throws -> Int32 {
+  var options = requested
   let start = Date()
   var launchedAt: Date?
   func timing() -> String {
@@ -977,12 +1023,29 @@ func handle(_ options: Options, peer: pid_t?) throws -> Int32 {
     }
   }
 
+  // "frontmost" is whichever app has keyboard focus now. The system-wide element answers that live;
+  // NSWorkspace's frontmostApplication is only refreshed by the main run loop, which a served request
+  // does not run on.
+  func frontmostApplication() -> NSRunningApplication? {
+    let systemWide = AXUIElementCreateSystemWide()
+    if let focusedApp = attribute(systemWide, kAXFocusedApplicationAttribute), CFGetTypeID(focusedApp) == AXUIElementGetTypeID() {
+      var pid: pid_t = 0
+      if AXUIElementGetPid(focusedApp as! AXUIElement, &pid) == .success, let app = NSRunningApplication(processIdentifier: pid) { return app }
+    }
+    return NSWorkspace.shared.frontmostApplication
+  }
   let candidate = options.pid != 0
     ? NSRunningApplication(processIdentifier: options.pid)
-    : NSRunningApplication.runningApplications(withBundleIdentifier: options.bundleId).first
+    : options.bundleId == "frontmost"
+      ? frontmostApplication()
+      : NSRunningApplication.runningApplications(withBundleIdentifier: options.bundleId).first
   guard let app = candidate else {
     report(options, "trusted=true app=\(options.bundleId) running=false \(timing())")
     throw Finished(code: 3)
+  }
+  if options.bundleId == "frontmost" {
+    let resolved = app.bundleIdentifier ?? "pid\(app.processIdentifier)"
+    options.bundleId = "frontmost:" + resolved
   }
   let appElement = AXUIElementCreateApplication(app.processIdentifier)
   AXUIElementSetMessagingTimeout(appElement, 1)
@@ -1062,6 +1125,14 @@ func handle(_ options: Options, peer: pid_t?) throws -> Int32 {
   // --under narrows the walk to one container, which is what keeps a label that repeats elsewhere
   // in the window out of the search; without it the root is the window itself.
   func locate() -> (match: AXUIElement, window: AXUIElement)? {
+    // --focused: the target is whatever the app says has focus, in whichever window holds it.
+    if options.focused {
+      guard let focused = attribute(appElement, kAXFocusedUIElementAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+      let element = focused as! AXUIElement
+      var window = windows[0]
+      if let owner = attribute(element, kAXWindowAttribute), CFGetTypeID(owner) == AXUIElementGetTypeID() { window = owner as! AXUIElement }
+      return (element, window)
+    }
     for window in windows {
       var root = window
       if let (role, label) = options.under {
@@ -1152,7 +1223,7 @@ func handle(_ options: Options, peer: pid_t?) throws -> Int32 {
   }
 
   guard var match = hit else {
-    let unpopulated = search.visited < unpopulatedElementCount
+    let unpopulated = !options.focused && search.visited < unpopulatedElementCount
     let elseText = elseKey()
     report(options, "trusted=true app=\(options.bundleId) found=false\(unpopulated ? " tree_exposed=false" : "")\(elseText) \(stats) \(timing())")
     throw Finished(code: unpopulated ? 7 : 4)
@@ -1315,6 +1386,18 @@ func handle(_ options: Options, peer: pid_t?) throws -> Int32 {
         pressed = AXUIElementPerformAction(acted, options.action as CFString)
         actionText += " dropped_retry_ms=\(Int(wait * 1000))"
         if pressed == .success { actionText += " retry_expanded=\(expands(acted))" }
+      }
+    }
+    // --else-right-click: an app that cannot perform the action still takes the click a person
+    // would make, at the text the action was aimed at.
+    if pressed != .success && options.elseRightClick {
+      actionText += " ax_error_first=\(pressed.rawValue)"
+      if let point = selectionPoint(acted) {
+        let clicked = postClick(at: point, button: .right)
+        pressed = clicked ? .success : .failure
+        actionText += " right_click=(\(Int(point.x)),\(Int(point.y)))"
+      } else {
+        actionText += " right_click=no-point"
       }
     }
   }
