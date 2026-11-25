@@ -42,7 +42,10 @@ arguments, which is what `--dump` and `--dry-run` are for.
 a process that lives for days: a dummy app launched, killed and launched again showed up under each
 new pid on the very next call. `ProcessType Interactive` in the plist matters: a job left standard
 gets a daemon's limits, and Karabiner-Console-User-Server, one of those, runs at scheduling priority
-20, where an app runs at 31 or above.
+20, where an app runs at 31 or above. The `frontmost` target reads the focused app from the system-wide
+element's `AXFocusedApplication` rather than `NSWorkspace.frontmostApplication`, on the
+unmeasured assumption that a KVO property is refreshed only by the main run loop, which served
+requests do not run on.
 
 **Rules send datagrams because starting any process was most of what a press cost under load.** A
 request through `nc` pays the `sh` Karabiner spawns and the `nc` itself, and Karabiner-Console-User-

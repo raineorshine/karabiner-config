@@ -74,6 +74,18 @@ is the full procedure; landing on main is the **ship** skill.
   run needs something only the user can do (a particular screen open, an Accessibility regrant), ask
   for exactly that and say the dry run is what it unblocks.
 
+### A session on the supernova server cannot test
+
+- **Check `uname` before planning a test step.** A supernova chat of this repo runs on a Linux
+  server: no Karabiner, no `~/.config/karabiner`, no `osascript`, no `swiftc`, so nothing can be
+  installed, pressed or built there.
+- **Not even a Swift parse check is available.** Docker is installed, but its socket refuses the
+  session user, so a `swift` container cannot run.
+- **A change shipped from there ships unpressed, and says so.** The rule's `comment` and the commit
+  name what is unmeasured and what a Mac session must press to measure it.
+- **State only the checks that ran.** A comment written while a check was still running claimed a
+  parse check that then failed; rewrite such a claim once the result is in.
+
 ### What the lock covers, and what it does not
 
 - **The lock is the main checkout's; ask `status`, never `ls`.** The desktop app copies the main
