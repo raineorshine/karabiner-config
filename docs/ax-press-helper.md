@@ -104,6 +104,12 @@ rebuild it from main at any time. Search the binary for a report key the change 
 the file's bytes; `strings` is an Xcode shim here), and pick a key longer than 15 bytes: Swift inlines
 shorter literals into the code, so a missing `AXPopUpButton` proves nothing.
 
+**A usage dump from a dry run means the live binary lacks an option the rule passes.** The helper
+answers an unknown option with its usage text and `exit=64` on the socket, while `nc` itself exits 0,
+so read the output. A commit that changed `scripts/ax-press.swift` without a Mac to build on (its
+message says so) leaves the live helper without its options until someone builds it: dry-run the
+rule's exact arguments before testing its chord, and build under the lock when the dump appears.
+
 **The Xcode tools can refuse to run at all.** `swiftc`, `otool` and every other `xcrun` shim exit
 with "You have not agreed to the Xcode license agreements" after an Xcode update. The build falls back
 to the Command Line Tools' own `swiftc`; a probe run by hand needs

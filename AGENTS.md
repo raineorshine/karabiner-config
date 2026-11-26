@@ -129,7 +129,8 @@ rule removed (the `test` skill's scratch-copy install).
 **Never put a shortcut on an F key.** The F-row cannot be touch typed, so a rule's `from` stays on
 the letter, digit and symbol keys, even where another platform's convention names an F key (the
 context-menu rule took Ctrl+Option+M, not Windows' Shift+F10). An F key on the `to` side, emitted to
-reach an app or system binding, is fine.
+reach an app or system binding, is fine, and so is a passthrough that only restores the function
+keys themselves (the fn+Shift+F1-F12 rule binds no shortcut).
 
 A rule takes the chord from whatever else had it, without a word. Check all four owners first.
 
@@ -150,6 +151,8 @@ A rule takes the chord from whatever else had it, without a word. Check all four
   - Claude: literal `cmd+<x>` / `cmd+shift+<x>` strings in
     `Contents/Resources/ion-dist.asar` (not `app.asar`), some behind a flag
     (`shortcut:c?["cmd+l","cmd+alt+l"]:"cmd+alt+l"`), so a listed chord may do nothing for me.
+    An empty search proves the chord free only beside a hit for a known literal (`"cmd+alt+l"`) from
+    the same scan.
   - Brave: `brave.accelerators` in
     `~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Preferences`, with
     extensions' shortcuts under `extensions.commands` there. A System Events walk of Brave's menus
@@ -161,7 +164,10 @@ A rule takes the chord from whatever else had it, without a word. Check all four
   Option on a brightness or volume key opens that settings pane. `com.apple.symbolichotkeys` stores
   the system's own bindings, so it answers what a chord costs — and it is also how a system action's
   trigger is *moved* onto a chord a rule can emit
-  ([docs/system-shortcut-rules.md](docs/system-shortcut-rules.md)).
+  ([docs/system-shortcut-rules.md](docs/system-shortcut-rules.md)). To list every binding on one key,
+  filter by its macOS key code (46 is physical `m`): `defaults export com.apple.symbolichotkeys - |
+  plutil -convert json -o - - | jq '.AppleSymbolicHotKeys | to_entries[] |
+  select(.value.value.parameters[1]==46)'`.
 
 ## Scoping a browser chord to a site
 

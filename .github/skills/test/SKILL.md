@@ -106,7 +106,9 @@ from 90% — if the behavior is at all probabilistic, say so rather than declari
 For an `ax-press` rule with `--log`, poll `~/.config/karabiner/.claude/ax-press.log` in a background
 loop until a line naming the rule's own target label appears (a bare new line can be another rule's
 press — the Cmd+P picker fired first once), and read each press's result from it
-(`pressed=true`, the matched label, timings) rather than asking the user what happened.
+(`pressed=true`, the matched label, timings) rather than asking the user what happened. Give the
+watch an hour, not minutes: the user presses when they get back to the keyboard, which has been half
+an hour after the ask. The log shows the action succeeded, not what the app drew.
 
 ### 5. Iterate without releasing
 
