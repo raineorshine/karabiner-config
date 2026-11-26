@@ -1302,15 +1302,16 @@
                         ]
                     },
                     {
-                        "comment": "Opens the context menu (what a Control-click or right-click opens) on whatever text field, text area or web editor has keyboard focus -- the one holding the selection or caret -- in whichever app is frontmost. Shift+F10 is the Windows and Linux chord for the same thing; on a Mac Chromium compiles it out (web_frame_widget_impl.cc) and nothing in macOS binds it, and the plain F10 key's mute (fn_function_keys) is untouched because this needs shift and the fn+Shift+F1-F12 rule needs fn as well. karabiner-config-ax-press resolves 'frontmost' to the app with keyboard focus (the system-wide element's AXFocusedApplication), takes its AXFocusedUIElement (--focused; the '{}' label is ignored) and performs AXShowMenu on it, which Chromium and Electron implement by dispatching a contextmenu event at the element, so nothing moves and the selection stays put. Where the action fails, as a native control that does not implement AXShowMenu answers, --else-right-click right-clicks the middle of the selected text (AXBoundsForRange of AXSelectedTextRange), or the caret, or the control's centre, and puts the pointer back. Built from a Linux server session with no Mac to test on: the Swift was never compiled (no swiftc, and Docker refused the session user) and the rule never pressed, so which apps take AXShowMenu and which fall back to the click is unmeasured. --budget-ms 500 bounds the retry while an Electron app's tree is still being built on the first request. Logs one line per press to .claude/ax-press.log.",
-                        "description": "Context menu: Shift+F10 opens the right-click menu of the focused input, in any app",
+                        "comment": "Opens the context menu (what a Control-click or right-click opens) on whatever text field, text area or web editor has keyboard focus -- the one holding the selection or caret -- in whichever app is frontmost. Ctrl+Option+M (m for menu; Colemak leaves m in place) rather than the Windows Shift+F10, because an F key cannot be touch typed. Nothing binds Ctrl+Option+M in com.apple.symbolichotkeys, the Claude app's ion-dist bundle, ~/.codex/keybindings.json or brave.accelerators. karabiner-config-ax-press resolves 'frontmost' to the app with keyboard focus (the system-wide element's AXFocusedApplication), takes its AXFocusedUIElement (--focused; the '{}' label is ignored) and performs AXShowMenu on it, which Chromium and Electron implement by dispatching a contextmenu event at the element, so nothing moves and the selection stays put. Where the action fails, as a native control that does not implement AXShowMenu answers, --else-right-click right-clicks the middle of the selected text (AXBoundsForRange of AXSelectedTextRange), or the caret, or the control's centre, and puts the pointer back. Built from a Linux server session with no Mac to test on: the Swift was never compiled (no swiftc, and Docker refused the session user) and the rule never pressed, so which apps take AXShowMenu and which fall back to the click is unmeasured. --budget-ms 500 bounds the retry while an Electron app's tree is still being built on the first request. Logs one line per press to .claude/ax-press.log.",
+                        "description": "Context menu: Ctrl+Option+M opens the right-click menu of the focused input, in any app",
                         "manipulators": [
                             {
                                 "from": {
-                                    "key_code": "f10",
+                                    "key_code": "m",
                                     "modifiers": {
                                         "mandatory": [
-                                            "shift"
+                                            "control",
+                                            "option"
                                         ]
                                     }
                                 },

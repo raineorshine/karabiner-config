@@ -126,6 +126,11 @@ rule removed (the `test` skill's scratch-copy install).
 
 ## Before binding a chord
 
+**Never put a shortcut on an F key.** The F-row cannot be touch typed, so a rule's `from` stays on
+the letter, digit and symbol keys, even where another platform's convention names an F key (the
+context-menu rule took Ctrl+Option+M, not Windows' Shift+F10). An F key on the `to` side, emitted to
+reach an app or system binding, is fine.
+
 A rule takes the chord from whatever else had it, without a word. Check all four owners first.
 
 - **Earlier manipulators on the same `key_code`.** Karabiner runs the first match, and a `from` with

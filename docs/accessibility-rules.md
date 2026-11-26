@@ -528,7 +528,7 @@ the Add to project and Move to group submenus, and its single-letter accelerator
 the whole gap. Check what the menu already does from the keyboard before building anything past the
 open.
 
-**A global rule names `frontmost` and `--focused`.** The Shift+F10 rule opens the context menu of
+**A global rule names `frontmost` and `--focused`.** The Ctrl+Option+M rule opens the context menu of
 whatever input has focus in any app: `frontmost` resolves to the app with keyboard focus,
 `--focused` acts on its `AXFocusedUIElement` with no label search, and `--else-right-click`
 right-clicks the selection when `AXShowMenu` fails. Written without a Mac to test on; which apps

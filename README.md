@@ -19,8 +19,8 @@ The default config file is located at `~/.config/karabiner/karabiner.json`.
   - [any] + fn + Shift + `f10` → fn + `f10`
   - [any] + fn + Shift + `f11` → fn + `f11`
   - [any] + fn + Shift + `f12` → fn + `f12`
-- Context menu: Shift+F10 opens the right-click menu of the focused input, in any app
-  - Shift + `f10` → `ax-press frontmost "{}" --focused --action AXShowMenu --else-right-click --budget-ms 500 --log`
+- Context menu: Ctrl+Option+M opens the right-click menu of the focused input, in any app
+  - Ctrl + Option + `M` → `ax-press frontmost "{}" --focused --action AXShowMenu --else-right-click --budget-ms 500 --log`
 - Disable Cmd+M to minimize globally.
   - [any] + Command + `M` → Command + Option + Shift + `M`
 - Claude: ⌥N → New Chat (physical key j in Colemak)
